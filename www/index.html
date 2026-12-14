@@ -8,6 +8,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1b3d);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#5a6788,#9aa6c4);--line:light-dark(#dde2ee,#22305a);--band:#0b1f4b;--acc:#e0115f;--soft:light-dark(#f5f7fc,#13224a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,Arial,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 input,select{font-size:16px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
@@ -50,6 +51,35 @@ h2{font-size:20px;margin:0 0 10px}
 .tag.s{background:var(--acc);color:#fff}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 </style>
+<style>
+.aiw{max-width:1240px;margin:auto;padding:16px 16px 0}
+#ai{border-color:var(--band);border-width:2px}
+#chat{display:grid;gap:8px;max-height:46vh;overflow:auto;margin:8px 0;padding:2px}
+.bub{padding:10px 12px;border-radius:12px;font-size:15px;white-space:pre-wrap;max-width:92%}
+.bub.u{background:var(--band);color:#fff;justify-self:start}
+.bub.a{background:var(--soft);justify-self:end}
+.bub.s{color:var(--mute);font-size:13px;background:transparent;padding:2px 4px}
+#ai-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#ai-in{min-height:66px;resize:vertical;font:inherit;font-size:16px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;width:100%}
+#ai-key{display:grid;gap:8px;margin-top:8px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;gap:3px}
+.seg button{min-height:38px;font-size:14px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:700;box-shadow:0 1px 3px #0002}
+</style>
+<div class="aiw"><section class="card" id="ai">
+ <h2>בניית הצעה עם AI</h2>
+ <p class="hint" style="margin-top:0">תאר מה הלקוח צריך, והסוכן יחפש במחירון ויבנה את ההצעה. למשל: "דירת 4 חדרים, ליווינג נאו חול, 5 תריסים חכמים, מפסק כפול חכם בכל חדר".</p>
+ <div id="chat" aria-live="polite"></div>
+ <form id="ai-form">
+  <textarea id="ai-in" placeholder="מה צריך בהצעה?"></textarea>
+  <div style="display:grid;gap:6px"><button class="pri" id="ai-send" type="submit">שליחה</button><button type="button" id="ai-stop" hidden>עצירה</button></div>
+ </form>
+ <div id="ai-key" hidden>
+  <p class="hint" style="margin:0">כדי שהסוכן יעבוד באפליקציה צריך מפתח API של Anthropic (מ־console.anthropic.com). המפתח נשמר רק בטלפון הזה, וכל שימוש מחויב בחשבון ה־API שלך.</p>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input id="ai-keyin" type="password" placeholder="sk-ant-..." autocomplete="off"><button type="button" id="ai-keysave">שמירה</button></div>
+ </div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" id="ai-clear">שיחה חדשה</button><button type="button" id="ai-keybtn" hidden>מפתח API</button></div>
+</section></div>
 <main>
 <section class="card" id="cat">
  <h2>מחירון</h2>
@@ -78,6 +108,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .empty{padding:14px;color:var(--mute);font-size:14px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 </style>
+
 <section class="card">
  <h2>פרטי ההצעה</h2>
  <div class="grid">
@@ -92,10 +123,11 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 
 <section class="card">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-  <h2 style="margin:0">מכלולים ופריטים</h2>
-  <button class="pri" id="add-grp">+ מכלול חדש</button>
+  <h2 style="margin:0" id="items-title">מכלולים ופריטים</h2>
+  <div class="seg" role="group" aria-label="סוג הצעה"><button type="button" data-m="groups">לפי מכלולים</button><button type="button" data-m="items">לפי מוצרים</button></div>
  </div>
- <p class="hint">לחיצה על מכלול בוחרת אותו, ופריטים מהמחירון נכנסים אליו. הכמות בכל שורה היא למכלול אחד.</p>
+ <p class="hint" id="items-hint"></p>
+ <button class="pri" id="add-grp">+ מכלול חדש</button>
  <div id="groups"></div>
 </section>
 
@@ -140,9 +172,10 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let CAT=[],series='הכל',savedList=[];
 const CP=window.Capacitor&&window.Capacitor.Plugins||{};
-const blank=()=>({id:uid(),client:'',project:'',no:'',date:today(),disc:0,vat:18,groups:[{id:uid(),name:'מכלול 1',qty:1,items:[]}],sel:0});
+const blank=()=>({id:uid(),client:'',project:'',no:'',date:today(),disc:0,vat:18,groups:[{id:uid(),name:'מכלול 1',qty:1,items:[]}],sel:0,mode:'groups'});
 let Q=blank();
 try{const s=JSON.parse(localStorage.getItem('bt-draft')||'null');if(s&&s.groups)Q=s}catch(e){}
+const isItems=()=>Q.mode==='items';
 
 const msg=t=>{$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',4000)};
 const draft=()=>{try{localStorage.setItem('bt-draft',JSON.stringify(Q))}catch(e){}};
@@ -172,10 +205,10 @@ function search(){
 $('results').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const it=CAT.find(i=>i.c===b.dataset.c&&i.s===b.dataset.s);if(!it)return;
- const g=Q.groups[Q.sel]||Q.groups[0];if(!g)return;
+ const g=isItems()?Q.groups[0]:(Q.groups[Q.sel]||Q.groups[0]);if(!g)return;
  const ex=g.items.find(x=>x.c===it.c&&x.price===it.p);
  if(ex)ex.qty=(+ex.qty||0)+1;else g.items.push({c:it.c,desc:it.desc,price:it.p??0,qty:1});
- msg(it.c+' נוסף ל"'+g.name+'"');render();
+ msg(isItems()?it.c+' נוסף להצעה':it.c+' נוסף ל"'+g.name+'"');render();
 });
 
 // header fields
@@ -187,12 +220,18 @@ for(const k in F)$(F[k]).addEventListener('input',e=>{Q[k]=e.target.value;totals
 function render(){
  if(Q.sel>=Q.groups.length)Q.sel=Q.groups.length-1;
  const c=calc();
- $('groups').innerHTML=Q.groups.map((g,gi)=>`<div class="grp ${gi===Q.sel?'on':''}" data-g="${gi}">
-  <div class="gh"><label>שם המכלול<input class="name" data-f="name" value="${esc(g.name)}"></label><label>כמות מכלולים<input type="number" min="0" inputmode="numeric" data-f="qty" value="${esc(g.qty)}"></label>
-  <div style="display:flex;gap:6px"><button type="button" data-a="dup" title="שכפול">שכפול</button><button type="button" data-a="del" title="מחיקה">מחיקה</button></div></div>
-  ${g.items.length?`<div class="scroll"><table class="rows stack"><thead><tr><th>מק"ט</th><th>תיאור</th><th>כמות</th><th>מחיר</th><th>סה"כ</th><th></th></tr></thead><tbody>${g.items.map((i,ii)=>`<tr data-i="${ii}"><td class="num">${esc(i.c)}</td><td>${esc(i.desc)}</td><td><input type="number" min="0" inputmode="numeric" data-f="qty" value="${esc(i.qty)}"></td><td><input type="number" min="0" step="0.1" inputmode="decimal" data-f="price" value="${esc(i.price)}" style="width:96px"></td><td class="num" data-t>${money(i.qty*i.price)}</td><td><button type="button" class="x" data-a="rm" aria-label="הסרה">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">אין פריטים. בחר מכלול זה והוסף מהמחירון.</div>'}
-  <div class="gf"><span>מחיר למכלול: <b class="num" data-u>${money(c.gs[gi].unit)}</b></span><span>סה"כ: <b class="num" data-gt>${money(c.gs[gi].tot)}</b></span></div></div>`).join('');
- $('addto').textContent='פריטים נוספים אל: '+(Q.groups[Q.sel]?.name||'—');
+ const IM=isItems();
+ if(IM&&Q.groups.length>1)toItems();
+ for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',b.dataset.m===(IM?'items':'groups'));
+ $('items-title').textContent=IM?'מוצרים':'מכלולים ופריטים';
+ $('items-hint').textContent=IM?'כל מוצר שמוסיפים מהמחירון נכנס לרשימה אחת. הכמות היא הכמות הכוללת.':'לחיצה על מכלול בוחרת אותו, ופריטים מהמחירון נכנסים אליו. הכמות בכל שורה היא למכלול אחד.';
+ $('add-grp').hidden=IM;
+ $('groups').innerHTML=Q.groups.map((g,gi)=>`<div class="grp ${!IM&&gi===Q.sel?'on':''}" data-g="${gi}">
+  ${IM?'':`<div class="gh"><label>שם המכלול<input class="name" data-f="name" value="${esc(g.name)}"></label><label>כמות מכלולים<input type="number" min="0" inputmode="numeric" data-f="qty" value="${esc(g.qty)}"></label>
+  <div style="display:flex;gap:6px"><button type="button" data-a="dup" title="שכפול">שכפול</button><button type="button" data-a="del" title="מחיקה">מחיקה</button></div></div>`}
+  ${g.items.length?`<div class="scroll"><table class="rows stack"><thead><tr><th>מק"ט</th><th>תיאור</th><th>כמות</th><th>מחיר</th><th>סה"כ</th><th></th></tr></thead><tbody>${g.items.map((i,ii)=>`<tr data-i="${ii}"><td class="num">${esc(i.c)}</td><td>${esc(i.desc)}</td><td><input type="number" min="0" inputmode="numeric" data-f="qty" value="${esc(i.qty)}"></td><td><input type="number" min="0" step="0.1" inputmode="decimal" data-f="price" value="${esc(i.price)}" style="width:96px"></td><td class="num" data-t>${money(i.qty*i.price)}</td><td><button type="button" class="x" data-a="rm" aria-label="הסרה">✕</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${IM?'אין מוצרים. הוסף מהמחירון או בקש מהסוכן.':'אין פריטים. בחר מכלול זה והוסף מהמחירון.'}</div>`}
+  ${IM?'':`<div class="gf"><span>מחיר למכלול: <b class="num" data-u>${money(c.gs[gi].unit)}</b></span><span>סה"כ: <b class="num" data-gt>${money(c.gs[gi].tot)}</b></span></div>`}</div>`).join('');
+ $('addto').textContent=IM?'מוצרים נוספים לרשימת ההצעה':'פריטים נוספים אל: '+(Q.groups[Q.sel]?.name||'—');
  totals();draft();
 }
 function totals(){
@@ -214,25 +253,35 @@ $('groups').addEventListener('input',e=>{
  else{g[f]=f==='qty'?(e.target.value===''?0:+e.target.value):e.target.value;if(f==='name'&&+el.dataset.g===Q.sel)$('addto').textContent='פריטים נוספים אל: '+g.name}
  totals();draft();
 });
+function toItems(){
+ const m=new Map();for(const g of Q.groups)for(const i of g.items){const k=i.c+'|'+i.price;const q=(+i.qty||0)*(+g.qty||0);if(m.has(k))m.get(k).qty+=q;else m.set(k,{...i,qty:q})}
+ Q.groups=[{id:uid(),name:'מוצרים',qty:1,items:[...m.values()].filter(i=>i.qty>0)}];Q.sel=0;
+}
+document.querySelector('.seg').addEventListener('click',e=>{
+ const m=e.target.dataset.m;if(!m||m===Q.mode)return;
+ if(m==='items'){toItems();Q.mode='items';msg('ההצעה הומרה לרשימת מוצרים')}
+ else{Q.mode='groups';Q.groups[0].name=Q.groups[0].items.length?'מכלול 1':'מכלול 1';Q.groups[0].qty=1;msg('אפשר לחלק את המוצרים למכלולים')}
+ render();
+});
 $('add-grp').addEventListener('click',()=>{Q.groups.push({id:uid(),name:'מכלול '+(Q.groups.length+1),qty:1,items:[]});Q.sel=Q.groups.length-1;render();$('groups').lastElementChild.scrollIntoView({block:'nearest'})});
 $('b-new').addEventListener('click',()=>{Q=blank();fillHead();render();msg('הצעה חדשה נפתחה')});
 
 // text / files
 function asText(){
  const c=calc();let t=`*הצעת מחיר${Q.no?' '+Q.no:''}*\n`;if(Q.client)t+=`לקוח: ${Q.client}\n`;if(Q.project)t+=`פרויקט: ${Q.project}\n`;t+=`תאריך: ${Q.date}\n\n`;
- Q.groups.forEach((g,gi)=>{if(!g.items.length)return;t+=`*${g.name}* × ${g.qty}\n`;g.items.forEach(i=>t+=`• ${i.c} ${i.desc} — ${i.qty} × ${money(i.price)}\n`);t+=`מחיר למכלול: ${money(c.gs[gi].unit)} | סה"כ: ${money(c.gs[gi].tot)}\n\n`});
+ if(isItems()){Q.groups[0].items.forEach(i=>t+=`• ${i.c} ${i.desc} — ${i.qty} × ${money(i.price)} = ${money(i.qty*i.price)}\n`);t+='\n'}else Q.groups.forEach((g,gi)=>{if(!g.items.length)return;t+=`*${g.name}* × ${g.qty}\n`;g.items.forEach(i=>t+=`• ${i.c} ${i.desc} — ${i.qty} × ${money(i.price)}\n`);t+=`מחיר למכלול: ${money(c.gs[gi].unit)} | סה"כ: ${money(c.gs[gi].tot)}\n\n`});
  t+=`סה"כ לפני מע"מ: ${money(c.net)}\n`;if(+Q.disc)t+=`(כולל הנחה ${Q.disc}%)\n`;t+=`מע"מ ${Q.vat}%: ${money(c.vat)}\n*סה"כ לתשלום: ${money(c.total)}*`;return t;
 }
 $('b-copy').addEventListener('click',async()=>{const txt=asText();try{if(CP.Share){await CP.Share.share({text:txt,dialogTitle:'שליחת הצעת מחיר'});return}await navigator.clipboard.writeText(txt);msg('ההצעה הועתקה')}catch(e){msg('השיתוף בוטל')}});
 function fname(ext){return ('הצעת מחיר '+(Q.no||'')+' '+(Q.client||'')).trim().replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ')+'.'+ext}
 function asCSV(){
- const c=calc(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['מכלול','כמות מכלולים','מק"ט','תיאור','כמות למכלול','מחיר יחידה','סה"כ']];
- Q.groups.forEach(g=>g.items.forEach(i=>rows.push([g.name,g.qty,i.c,i.desc,i.qty,i.price,r2(i.qty*i.price*g.qty)])));
+ const c=calc(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const IM=isItems();const rows=[IM?['','','מק"ט','תיאור','כמות','מחיר יחידה','סה"כ']:['מכלול','כמות מכלולים','מק"ט','תיאור','כמות למכלול','מחיר יחידה','סה"כ']];
+ Q.groups.forEach(g=>g.items.forEach(i=>rows.push([IM?'':g.name,IM?'':g.qty,i.c,i.desc,i.qty,i.price,r2(i.qty*i.price*g.qty)])));
  rows.push([],['סה"כ לפני הנחה','','','','','',c.sub]);if(+Q.disc)rows.push(['הנחה '+Q.disc+'%','','','','','',-c.disc]);rows.push(['מע"מ '+Q.vat+'%','','','','','',c.vat],['סה"כ לתשלום','','','','','',c.total]);
  return '﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n');
 }
 function asHTML(){
- const c=calc();return `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(fname('').slice(0,-1))}</title><style>body{font:14px/1.5 Arial,sans-serif;color:#0b1f4b;max-width:820px;margin:24px auto;padding:0 16px}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}th,td{border-bottom:1px solid #dde2ee;padding:6px;text-align:start}th{background:#eef1f7}.n{direction:ltr;text-align:left}h3{margin:18px 0 0}.t td{border:0}.f td{font-weight:bold;font-size:17px;border-top:2px solid #0b1f4b}@media print{button{display:none}}</style></head><body><button onclick="print()">הדפסה / שמירה כ-PDF</button><h1>הצעת מחיר ${esc(Q.no)}</h1><div>לקוח: ${esc(Q.client)} · פרויקט: ${esc(Q.project)} · תאריך: ${esc(Q.date)}</div>${Q.groups.filter(g=>g.items.length).map(g=>{const gi=Q.groups.indexOf(g);return `<h3>${esc(g.name)} × ${esc(g.qty)}</h3><table><tr><th>מק"ט</th><th>תיאור</th><th>כמות</th><th>מחיר</th><th>סה"כ</th></tr>${g.items.map(i=>`<tr><td>${esc(i.c)}</td><td>${esc(i.desc)}</td><td>${esc(i.qty)}</td><td class="n">${money(i.price)}</td><td class="n">${money(i.qty*i.price)}</td></tr>`).join('')}<tr><td colspan="4"><b>מחיר למכלול / סה"כ ל-${esc(g.qty)} מכלולים</b></td><td class="n"><b>${money(c.gs[gi].unit)} / ${money(c.gs[gi].tot)}</b></td></tr></table>`}).join('')}<table class="t"><tr><td>סה"כ לפני הנחה</td><td class="n">${money(c.sub)}</td></tr>${+Q.disc?`<tr><td>הנחה ${esc(Q.disc)}%</td><td class="n">-${money(c.disc)}</td></tr>`:''}<tr><td>מע"מ ${esc(Q.vat)}%</td><td class="n">${money(c.vat)}</td></tr><tr class="f"><td>סה"כ לתשלום</td><td class="n">${money(c.total)}</td></tr></table><p style="color:#5a6788;font-size:12px">המחירים לפי מחירון BTicino מעודכן ל-10.06.2026.</p></body></html>`;
+ const c=calc();return `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(fname('').slice(0,-1))}</title><style>body{font:14px/1.5 Arial,sans-serif;color:#0b1f4b;max-width:820px;margin:24px auto;padding:0 16px}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}th,td{border-bottom:1px solid #dde2ee;padding:6px;text-align:start}th{background:#eef1f7}.n{direction:ltr;text-align:left}h3{margin:18px 0 0}.t td{border:0}.f td{font-weight:bold;font-size:17px;border-top:2px solid #0b1f4b}@media print{button{display:none}}</style></head><body><button onclick="print()">הדפסה / שמירה כ-PDF</button><h1>הצעת מחיר ${esc(Q.no)}</h1><div>לקוח: ${esc(Q.client)} · פרויקט: ${esc(Q.project)} · תאריך: ${esc(Q.date)}</div>${Q.groups.filter(g=>g.items.length).map(g=>{const gi=Q.groups.indexOf(g);return `${isItems()?'':`<h3>${esc(g.name)} × ${esc(g.qty)}</h3>`}<table><tr><th>מק"ט</th><th>תיאור</th><th>כמות</th><th>מחיר</th><th>סה"כ</th></tr>${g.items.map(i=>`<tr><td>${esc(i.c)}</td><td>${esc(i.desc)}</td><td>${esc(i.qty)}</td><td class="n">${money(i.price)}</td><td class="n">${money(i.qty*i.price)}</td></tr>`).join('')}${isItems()?'':`<tr><td colspan="4"><b>מחיר למכלול / סה"כ ל-${esc(g.qty)} מכלולים</b></td><td class="n"><b>${money(c.gs[gi].unit)} / ${money(c.gs[gi].tot)}</b></td></tr>`}</table>`}).join('')}<table class="t"><tr><td>סה"כ לפני הנחה</td><td class="n">${money(c.sub)}</td></tr>${+Q.disc?`<tr><td>הנחה ${esc(Q.disc)}%</td><td class="n">-${money(c.disc)}</td></tr>`:''}<tr><td>מע"מ ${esc(Q.vat)}%</td><td class="n">${money(c.vat)}</td></tr><tr class="f"><td>סה"כ לתשלום</td><td class="n">${money(c.total)}</td></tr></table><p style="color:#5a6788;font-size:12px">המחירים לפי מחירון BTicino מעודכן ל-10.06.2026.</p></body></html>`;
 }
 async function save(ext,data){try{if(!CP.Filesystem||!CP.Share){msg('שיתוף קבצים זמין רק באפליקציה');return}const name=fname(ext);const w=await CP.Filesystem.writeFile({path:name,data,directory:'CACHE',encoding:'utf8'});await CP.Share.share({title:name,files:[w.uri],dialogTitle:'שיתוף '+name})}catch(e){if(!/cancel/i.test(String(e&&e.message)))msg('השיתוף נכשל')}}
 $('b-csv').addEventListener('click',()=>save('csv',asCSV()));
@@ -256,6 +305,117 @@ $('b-save').addEventListener('click',()=>{
 });
 
 loadSaved();drawSaved();
+
+// AI agent
+const AI_MODEL='claude-sonnet-5-5',AI_KEY='bt-ai-key';
+const AI_RULES=`You are a quoting assistant for an Israeli electrician who sells BTicino wiring devices (distributor: Kashtan, gross prices in ILS, price list 10.06.2026). The user writes in Hebrew. You build a price quote by searching the catalog with the tools, then returning the quote as JSON.
+
+Tools:
+- search_catalog({queries:[...], series?}): searches the catalog (code or Hebrew description words; all words must match, else best partial matches). Send several queries in ONE call to save rounds. Series names: "Living Now", "Living Now חכם" (smart, with Netatmo), "Living Light", "Light Now", "Axolute", "Classia", "Luna", "Matix", "Idrobox".
+- get_items({codes:[...]}): exact lookup by code.
+Never invent a code or a price: use only codes the tools returned.
+
+Product knowledge (Living Now):
+- Mechanisms K4xxx have no color. Rockers/covers carry the color: KW=white (לבן), KM=sand (חול), KG=black (שחור). Example: rocker for a switch KW01/KM01/KG01; shutter switch rocker KW06/KM06/KG06.
+- Frames: KA48NN + finish, NN = 02 (square, 2 modules, round 55 box), 03, 04, 06 modules. Basic finishes KW/KM/KG; premium finishes exist (DA, DG, DM, DW, MM, MW, NG, NW, ZG, ZM, ZW, LG, LM).
+- A 2-module frame on a round 55 box needs the adapter K4702 (1 per frame). Rectangular frames use K4703/K4704/K4706 adapters.
+- A 1-module device in a 2-module frame leaves an empty slot: add dummy K4950 + its cover KW00/KM00/KG00.
+- Smart (series "Living Now חכם", with Netatmo): switch K4003C (+ rocker K?01 from the smart series), shutter K4027C (+ cover K?05), dimmer K4411C (+ cover K?05), battery/wireless switches K4003CWI, K4027CWI etc. Every smart home needs ONE gateway K4500C (+ cover K?30M2 in the color, adapter K4702, 2-module frame) unless the user says one exists.
+- For other series (Living Light: L=black, N=white, NT=tech prefixes; Light Now; Axolute; Classia; Matix) search the catalog to learn the codes.
+
+How to build:
+- Mode "groups" (assemblies/מכלולים) when the request describes points that repeat (e.g. "5 points of 2 smart switches"): each group = one wall point with all its parts, qty = how many such points. Mode "items" when the user lists loose products or asks for products only. Follow the user if they say which.
+- Group names in Hebrew, short and clear (e.g. "2 מפסקי תאורה חכמים").
+- If color or series is missing, choose a sensible default (Living Now white) and say so; ask a question instead (quote null) only when you truly cannot build anything.
+- When the user asks to change the existing quote, start from the current quote you are given and return the full updated quote.
+
+Final message: ONLY one JSON object, no other text:
+{"reply":"short Hebrew summary of what you built and assumptions (2-4 sentences)","quote":{"mode":"groups"|"items","groups":[{"name":"...","qty":1,"items":[{"code":"K4003C","series":"Living Now חכם","qty":2}]}]}}
+In mode "items" use exactly one group whose qty is 1. Use "quote":null when you only ask a question.`;
+let aiTurns=[],aiCtl=null,sampleFn=null,aiBusy=false;
+const getKey=()=>{try{return localStorage.getItem(AI_KEY)||''}catch(e){return''}};
+function bubble(cls,text){const d=document.createElement('div');d.className='bub '+cls;d.textContent=text;$('chat').append(d);$('chat').scrollTop=$('chat').scrollHeight;return d}
+function findCat(query,ser,limit){
+ const words=String(query||'').toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return[];
+ const sc=[];for(const i of CAT){if(ser&&i.s!==ser)continue;let n=0;for(const w of words)if(i.k.includes(w))n++;if(n)sc.push([n,i])}
+ const full=sc.filter(x=>x[0]===words.length);const use=full.length?full:sc.sort((a,b)=>b[0]-a[0]).filter(x=>x[0]>=Math.max(1,words.length-1));
+ return use.slice(0,limit).map(([,i])=>({code:i.c,desc:i.desc,price:i.p,series:i.s}));
+}
+let statusEl=null;
+const aiStatus=t=>{if(!statusEl)statusEl=bubble('s','');statusEl.textContent=t;$('chat').scrollTop=$('chat').scrollHeight};
+const AI_TOOLS=[
+ {name:'search_catalog',description:'Search the BTicino catalog. Returns, for each query, up to 12 items {code, desc, price, series}. Send several queries at once.',
+  inputSchema:{type:'object',properties:{queries:{type:'array',items:{type:'string'}},series:{type:'string'}},required:['queries']},
+  execute(inp){const qs=(Array.isArray(inp.queries)?inp.queries:[inp.queries]).slice(0,12).map(String);aiStatus('מחפש במחירון: '+qs.join(', '));const o={};for(const q of qs)o[q]=findCat(q,inp.series?String(inp.series):'',12);return o}},
+ {name:'get_items',description:'Exact lookup of catalog items by code. Returns every series that has the code.',
+  inputSchema:{type:'object',properties:{codes:{type:'array',items:{type:'string'}}},required:['codes']},
+  execute(inp){const cs=(Array.isArray(inp.codes)?inp.codes:[inp.codes]).map(c=>String(c).toUpperCase().trim());aiStatus('בודק מק"טים: '+cs.join(', '));return CAT.filter(i=>cs.includes(i.c.toUpperCase())).map(i=>({code:i.c,desc:i.desc,price:i.p,series:i.s}))}}
+];
+function parseJSON(t){t=String(t||'');const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)t=f[1];const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(t.slice(a,b+1))}
+async function apiAgent(turns,signal){
+ const key=getKey();if(!key)throw{code:'nokey'};
+ const msgs=turns.map(m=>({role:m.role,content:m.content}));
+ for(let r=0;r<10;r++){
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+   body:JSON.stringify({model:AI_MODEL,max_tokens:4096,system:AI_RULES,tools:AI_TOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema})),messages:msgs})});
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok)throw{code:res.status===401?'badkey':'api',message:d.error?.message||('HTTP '+res.status)};
+  msgs.push({role:'assistant',content:d.content});
+  const uses=(d.content||[]).filter(b=>b.type==='tool_use');
+  if(!uses.length)return parseJSON(d.content.filter(b=>b.type==='text').map(b=>b.text).join('\n'));
+  const out=[];for(const u of uses){let c;try{c=JSON.stringify(await AI_TOOLS.find(t=>t.name===u.name).execute(u.input||{}))}catch(e){c='Error: '+(e.message||e)}out.push({type:'tool_result',tool_use_id:u.id,content:c})}
+  msgs.push({role:'user',content:out});
+ }
+ throw{code:'api',message:'יותר מדי סבבים'};
+}
+function quoteSummary(){return JSON.stringify({mode:Q.mode,groups:Q.groups.map(g=>({name:g.name,qty:g.qty,items:g.items.map(i=>({code:i.c,qty:i.qty,price:i.price}))}))})}
+function applyQuote(q){
+ const miss=[];const groups=(q.groups||[]).map(g=>({id:uid(),name:String(g.name||'מכלול'),qty:+g.qty||1,items:(g.items||[]).map(it=>{
+  const code=String(it.code||'').toUpperCase().trim();const all=CAT.filter(i=>i.c.toUpperCase()===code);
+  const hit=all.find(i=>it.series&&i.s===it.series)||all.find(i=>i.p!=null)||all[0];
+  if(!hit){miss.push(code);return null}return{c:hit.c,desc:hit.desc,price:hit.p??0,qty:+it.qty||1}}).filter(Boolean)}));
+ if(!groups.length)return miss;
+ Q.mode=q.mode==='items'?'items':'groups';Q.groups=Q.mode==='items'?[{...groups[0],name:'מוצרים',qty:1,items:groups.flatMap(g=>g.items.map(i=>({...i,qty:i.qty*g.qty})))}]:groups;Q.sel=0;render();return miss;
+}
+async function aiSend(text){
+ if(aiBusy||!text.trim())return;
+ if(!sampleFn&&!getKey()){$('ai-key').hidden=false;bubble('s','צריך להזין מפתח API כדי להשתמש בסוכן');return}
+ if(!CAT.length){bubble('s','המחירון עוד נטען, נסה שוב בעוד רגע');return}
+ aiBusy=true;$('ai-send').disabled=true;$('ai-stop').hidden=false;
+ bubble('u',text);$('ai-in').value='';statusEl=null;aiStatus('חושב…');
+ const userTurn={role:'user',content:'ההצעה הנוכחית (JSON): '+quoteSummary()+'\n\nבקשה: '+text};
+ const turns=[...aiTurns.slice(-8),userTurn];aiCtl=new AbortController();
+ try{
+  let res;
+  if(sampleFn)res=await sampleFn.json([{role:'user',content:AI_RULES},...turns],{tools:AI_TOOLS,signal:aiCtl.signal});
+  else res=await apiAgent(turns,aiCtl.signal);
+  statusEl?.remove();statusEl=null;
+  let reply=String(res?.reply||'');
+  if(res?.quote){const miss=applyQuote(res.quote);if(miss.length)reply+='\nלא נמצאו במחירון: '+miss.join(', ');msg('ההצעה עודכנה')}
+  bubble('a',reply||'בוצע');
+  aiTurns.push({role:'user',content:text},{role:'assistant',content:reply||'בוצע'});
+ }catch(e){
+  statusEl?.remove();statusEl=null;const c=e?.code;
+  if(c==='cancelled'||e?.name==='AbortError')bubble('s','נעצר');
+  else if(c==='nokey'||c==='badkey'){$('ai-key').hidden=false;bubble('s',c==='badkey'?'המפתח לא תקין':'צריך מפתח API')}
+  else if(c==='not_granted'||c==='sampling_disabled')bubble('s','אין אישור להשתמש ב־Claude בדף הזה');
+  else if(c==='rate_limited')bubble('s','הגעת למגבלת השימוש. נסה שוב מאוחר יותר.');
+  else if(c==='invalid_json')bubble('s','הסוכן לא החזיר הצעה תקינה. נסה לנסח שוב.');
+  else bubble('s','משהו השתבש'+(e?.message?': '+e.message:'')+'. נסה שוב.');
+ }finally{aiBusy=false;$('ai-send').disabled=false;$('ai-stop').hidden=true}
+}
+$('ai-form').addEventListener('submit',e=>{e.preventDefault();aiSend($('ai-in').value)});
+$('ai-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend($('ai-in').value)}});
+$('ai-stop').addEventListener('click',()=>aiCtl?.abort());
+$('ai-clear').addEventListener('click',()=>{aiTurns=[];$('chat').innerHTML=''});
+$('ai-keybtn').addEventListener('click',()=>{$('ai-key').hidden=!$('ai-key').hidden});
+$('ai-keysave').addEventListener('click',()=>{const k=$('ai-keyin').value.trim();try{k?localStorage.setItem(AI_KEY,k):localStorage.removeItem(AI_KEY)}catch(e){}$('ai-keyin').value='';$('ai-key').hidden=true;bubble('s',k?'המפתח נשמר בטלפון':'המפתח נמחק')});
+(async()=>{
+ let s=null;try{s=window.claude?.use?await window.claude.use('sample'):null}catch(e){}
+ if(s){const l=await s.limits().catch(()=>null);if(l&&l.tools===undefined)s=null}
+ sampleFn=s;if(!s){$('ai-keybtn').hidden=false;if(!getKey())$('ai-key').hidden=false}
+})();
+
 fillHead();render();
 }
 </script>
