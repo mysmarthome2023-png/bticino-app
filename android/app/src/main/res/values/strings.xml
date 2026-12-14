@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">הצעות מחיר בטיצ\'ינו</string>
-    <string name="title_activity_main">הצעות מחיר בטיצ\'ינו</string>
+    <string name="app_name">קשטן-בטיצינו</string>
+    <string name="title_activity_main">קשטן-בטיצינו</string>
     <string name="package_name">il.mysmarthome.bticinoquotes</string>
     <string name="custom_url_scheme">il.mysmarthome.bticinoquotes</string>
 </resources>

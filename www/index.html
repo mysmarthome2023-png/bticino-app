@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>הצעות מחיר בטיצ'ינו</title>
+<title>קשטן-בטיצינו</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1b3d);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#5a6788,#9aa6c4);--line:light-dark(#dde2ee,#22305a);--band:#0b1f4b;--acc:#e0115f;--soft:light-dark(#f5f7fc,#13224a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -29,9 +29,35 @@ header p{margin:4px 0 0;color:#c3cbe4;font-size:14px}
 .big span{font-size:13px;color:#c3cbe4}
 </style>
 <header><div class="in">
- <div><h1>הצעות מחיר בטיצ'ינו</h1><p id="cat-info">טוען מחירון…</p></div>
+ <div><h1>קשטן-בטיצינו</h1><p id="cat-info">טוען מחירון…</p></div>
  <div class="big"><span>סה"כ כולל מע"מ</span><b class="num" id="hdr-total">₪0.00</b></div>
 </div></header>
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:var(--band);display:flex;justify-content:center;gap:4px;padding:0 8px 8px;overflow-x:auto}
+.tabs button{flex:none;background:transparent;color:#c3cbe4;border-radius:10px;font-weight:700;padding:0 16px}
+.tabs button[aria-selected=true]{background:#fff;color:var(--band)}
+#pgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin-top:12px}
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-rows:130px auto;text-align:start;padding:0;cursor:pointer;min-height:0}
+.pc .im{background:#fff;display:grid;place-items:center;overflow:hidden}
+.pc .im img{max-width:100%;max-height:130px;object-fit:contain}
+.pc .ph{color:#9aa6c4;font-weight:800;font-size:20px;direction:ltr}
+.pc .tx{padding:8px 10px;display:grid;gap:2px;font-size:13px}
+.pc .tx b{font-size:14px;direction:ltr;text-align:start}
+.pc .tx span{color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pc .tx i{font-style:normal;font-weight:700;color:var(--ink)}
+#pdlg{position:fixed;inset:0;background:#0009;z-index:20;display:grid;place-items:center;padding:16px}
+#pdlg .box{background:var(--panel);border-radius:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:16px;display:grid;gap:10px}
+#pdlg .big{background:#fff;border-radius:12px;display:grid;place-items:center;min-height:180px}
+#pdlg .big img{max-width:100%;max-height:50vh;object-fit:contain}
+.note{font-size:12px;color:var(--mute)}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--soft);color:var(--ink);text-decoration:none;font-weight:500}
+.call{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;background:var(--band);color:#fff;border-radius:14px;padding:16px}
+.call b{font-size:26px;direction:ltr}
+.call a{background:var(--acc);color:#fff}
+.wrap{max-width:1240px;margin:auto;padding:16px;display:grid;gap:16px}
+</style>
+<nav class="tabs" role="tablist"><button role="tab" data-t="quote" aria-selected="true">הצעות מחיר</button><button role="tab" data-t="products" aria-selected="false">צפייה במוצרים</button><button role="tab" data-t="support" aria-selected="false">תמיכה טכנית</button></nav>
+<div data-tab="quote">
 
 <style>
 main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
@@ -54,7 +80,7 @@ h2{font-size:20px;margin:0 0 10px}
 <style>
 .aiw{max-width:1240px;margin:auto;padding:16px 16px 0}
 #ai{border-color:var(--band);border-width:2px}
-#chat{display:grid;gap:8px;max-height:46vh;overflow:auto;margin:8px 0;padding:2px}
+#chat,.chatbox{display:grid;gap:8px;max-height:46vh;overflow:auto;margin:8px 0;padding:2px}
 .bub{padding:10px 12px;border-radius:12px;font-size:15px;white-space:pre-wrap;max-width:92%}
 .bub.u{background:var(--band);color:#fff;justify-self:start}
 .bub.a{background:var(--soft);justify-self:end}
@@ -161,6 +187,32 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 </section>
 </div>
 </main>
+</div>
+<div data-tab="products" hidden><div class="wrap">
+<section class="card">
+ <h2>צפייה במוצרים</h2>
+ <input id="pq" type="search" placeholder="חיפוש לפי מק״ט או תיאור" autocomplete="off">
+ <div class="chips" id="pseries"></div>
+ <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" id="ponly" style="width:22px;min-height:22px"> רק מוצרים עם תמונה</label>
+ <p class="note" id="pinfo"></p>
+ <div id="pgrid"></div>
+ <div style="text-align:center;margin-top:12px"><button id="pmore" hidden>עוד מוצרים</button></div>
+</section>
+</div></div>
+<div id="pdlg" hidden role="dialog" aria-modal="true"><div class="box" id="pbox"></div></div>
+
+<div data-tab="support" hidden><div class="wrap">
+<section class="card">
+ <h2>תמיכה טכנית</h2>
+ <p class="hint" style="margin-top:0">שאל על התקנה, חיווט, תאימות בין מוצרים או חיבור לאפליקציה. אם אין לסוכן תשובה בטוחה הוא יפנה לשירות הלקוחות של קשטן.</p>
+ <div id="schat" class="chatbox" aria-live="polite"></div>
+ <form id="s-form" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
+  <textarea id="s-in" placeholder="מה הבעיה?" style="min-height:66px;resize:vertical;font:inherit;font-size:16px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;width:100%"></textarea>
+  <button class="pri" id="s-send" type="submit">שליחה</button>
+ </form>
+</section>
+<div class="call"><div><div>שירות לקוחות קשטן גרופ</div><b>08-9183500</b><div class="note" style="color:#c3cbe4">רח' עודד 2, באר יעקב · פקס 08-9183511</div></div><a class="btn" href="tel:089183500">חיוג לשירות</a></div>
+</div></div>
 
 <script>
 {
@@ -331,7 +383,10 @@ How to build:
 
 Final message: ONLY one JSON object, no other text:
 {"reply":"short Hebrew summary of what you built and assumptions (2-4 sentences)","quote":{"mode":"groups"|"items","groups":[{"name":"...","qty":1,"items":[{"code":"K4003C","series":"Living Now חכם","qty":2}]}]}}
-In mode "items" use exactly one group whose qty is 1. Use "quote":null when you only ask a question.`;
+In mode "items" use exactly one group whose qty is 1. Use "quote":null when you only ask a question.
+If the user asks a technical question (installation, wiring, app pairing, faults) answer briefly in "reply" with quote null; if you are not sure of the answer, say so and refer them to Kashtan Group customer service, phone 08-9183500.`;
+const KASHTAN_TEL='08-9183500';
+const SUPPORT_RULES=`You are a technical support assistant for an Israeli electrician who installs BTicino products bought from Kashtan Group (the Israeli distributor). Answer in Hebrew, short and practical: steps, wiring notes, compatibility, pairing with the Home + Control / Netatmo app, troubleshooting. You may use the catalog tools to look up product codes. Safety first: remind to cut power before wiring. Only answer what you are confident about. If you are not sure, if it needs a site visit, a warranty/RMA, a defective product, pricing or stock, or the user is still stuck after your answer, say clearly that it is best to contact Kashtan Group customer service at ${KASHTAN_TEL} (fax 08-9183511, Oded 2, Be'er Ya'akov). Never invent specifications.`;
 let aiTurns=[],aiCtl=null,sampleFn=null,aiBusy=false;
 const getKey=()=>{try{return localStorage.getItem(AI_KEY)||''}catch(e){return''}};
 function bubble(cls,text){const d=document.createElement('div');d.className='bub '+cls;d.textContent=text;$('chat').append(d);$('chat').scrollTop=$('chat').scrollHeight;return d}
@@ -352,22 +407,23 @@ const AI_TOOLS=[
   execute(inp){const cs=(Array.isArray(inp.codes)?inp.codes:[inp.codes]).map(c=>String(c).toUpperCase().trim());aiStatus('בודק מק"טים: '+cs.join(', '));return CAT.filter(i=>cs.includes(i.c.toUpperCase())).map(i=>({code:i.c,desc:i.desc,price:i.p,series:i.s}))}}
 ];
 function parseJSON(t){t=String(t||'');const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)t=f[1];const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(t.slice(a,b+1))}
-async function apiAgent(turns,signal){
+async function apiCall(system,turns,tools,signal){
  const key=getKey();if(!key)throw{code:'nokey'};
  const msgs=turns.map(m=>({role:m.role,content:m.content}));
  for(let r=0;r<10;r++){
-  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-   body:JSON.stringify({model:AI_MODEL,max_tokens:4096,system:AI_RULES,tools:AI_TOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema})),messages:msgs})});
+  const body={model:AI_MODEL,max_tokens:4096,system,messages:msgs};if(tools)body.tools=tools.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
   const d=await res.json().catch(()=>({}));
   if(!res.ok)throw{code:res.status===401?'badkey':'api',message:d.error?.message||('HTTP '+res.status)};
   msgs.push({role:'assistant',content:d.content});
   const uses=(d.content||[]).filter(b=>b.type==='tool_use');
-  if(!uses.length)return parseJSON(d.content.filter(b=>b.type==='text').map(b=>b.text).join('\n'));
-  const out=[];for(const u of uses){let c;try{c=JSON.stringify(await AI_TOOLS.find(t=>t.name===u.name).execute(u.input||{}))}catch(e){c='Error: '+(e.message||e)}out.push({type:'tool_result',tool_use_id:u.id,content:c})}
+  if(!uses.length)return d.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');
+  const out=[];for(const u of uses){let c;try{c=JSON.stringify(await tools.find(t=>t.name===u.name).execute(u.input||{}))}catch(e){c='Error: '+(e.message||e)}out.push({type:'tool_result',tool_use_id:u.id,content:c})}
   msgs.push({role:'user',content:out});
  }
  throw{code:'api',message:'יותר מדי סבבים'};
 }
+const apiAgent=async(turns,signal)=>parseJSON(await apiCall(AI_RULES,turns,AI_TOOLS,signal));
 function quoteSummary(){return JSON.stringify({mode:Q.mode,groups:Q.groups.map(g=>({name:g.name,qty:g.qty,items:g.items.map(i=>({code:i.c,qty:i.qty,price:i.price}))}))})}
 function applyQuote(q){
  const miss=[];const groups=(q.groups||[]).map(g=>({id:uid(),name:String(g.name||'מכלול'),qty:+g.qty||1,items:(g.items||[]).map(it=>{
@@ -415,6 +471,62 @@ $('ai-keysave').addEventListener('click',()=>{const k=$('ai-keyin').value.trim()
  if(s){const l=await s.limits().catch(()=>null);if(l&&l.tools===undefined)s=null}
  sampleFn=s;if(!s){$('ai-keybtn').hidden=false;if(!getKey())$('ai-key').hidden=false}
 })();
+
+// support chat
+let sTurns=[],sBusy=false;
+function sbubble(cls,text){const d=document.createElement('div');d.className='bub '+cls;d.textContent=text;$('schat').append(d);$('schat').scrollTop=$('schat').scrollHeight;return d}
+async function sSend(text){
+ if(sBusy||!text.trim())return;
+ if(!sampleFn&&!getKey()){sbubble('s','צריך להזין מפתח API (בלשונית הצעות מחיר) כדי להשתמש בצ׳אט. אפשר גם להתקשר לשירות: '+KASHTAN_TEL);return}
+ sBusy=true;$('s-send').disabled=true;sbubble('u',text);$('s-in').value='';const st=sbubble('s','חושב…');
+ const turns=[...sTurns.slice(-10),{role:'user',content:text}];
+ try{
+  let ans;
+  if(sampleFn)ans=(await sampleFn([{role:'user',content:SUPPORT_RULES},...turns],{tools:AI_TOOLS})).text;
+  else ans=await apiCall(SUPPORT_RULES,turns,AI_TOOLS,undefined);
+  st.remove();sbubble('a',ans);sTurns.push({role:'user',content:text},{role:'assistant',content:ans});
+ }catch(e){st.remove();const c=e?.code;sbubble('s',(c==='badkey'||c==='nokey'?'בעיה במפתח ה־API. ':c==='rate_limited'?'הגעת למגבלת השימוש. ':'הצ׳אט לא זמין כרגע. ')+'לשירות לקוחות קשטן: '+KASHTAN_TEL)}
+ finally{sBusy=false;$('s-send').disabled=false}
+}
+$('s-form').addEventListener('submit',e=>{e.preventDefault();sSend($('s-in').value)});
+sbubble('a','שלום! במה אפשר לעזור? אם לא אדע לענות בוודאות, אפנה אותך לשירות הלקוחות של קשטן בטלפון '+KASHTAN_TEL+'.');
+
+// tabs
+function showTab(n){for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===n);for(const s of document.querySelectorAll('[data-tab]'))s.hidden=s.dataset.tab!==n;if(n==='products')renderProducts();scrollTo({top:0})}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
+
+// products
+let IMG={},pSeries='הכל',pLimit=60;
+fetch('images.json').then(r=>r.json()).then(d=>{IMG=d;if(!document.querySelector('[data-tab=products]').hidden)renderProducts()}).catch(()=>{});
+function imgFor(c){c=c.toUpperCase();if(IMG[c])return IMG[c];const m=c.match(/^K([WMG])(.+)$/);if(m)for(const x of'WMG'){const k='K'+x+m[2];if(IMG[k])return IMG[k]}return null}
+const btUrl=c=>'https://www.bticino.com/products/bt-'+c.toLowerCase().replace(/[^a-z0-9-]/g,'');
+function renderProducts(){
+ if(!CAT.length)return;
+ if(!$('pseries').children.length){const ss=['הכל',...new Set(CAT.map(i=>i.s))];$('pseries').innerHTML=ss.map(s=>`<button type="button" aria-pressed="${s===pSeries}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}
+ const words=$('pq').value.toLowerCase().trim().split(/\s+/).filter(Boolean),only=$('ponly').checked;
+ const res=CAT.filter(i=>(pSeries==='הכל'||i.s===pSeries)&&words.every(w=>i.k.includes(w))&&(!only||imgFor(i.c)));
+ $('pinfo').textContent=res.length.toLocaleString('en-US')+' מוצרים'+(res.length>pLimit?' · מוצגים '+pLimit:'');
+ $('pgrid').innerHTML=res.slice(0,pLimit).map(i=>{const im=imgFor(i.c);return`<button type="button" class="pc" data-c="${esc(i.c)}" data-s="${esc(i.s)}"><div class="im">${im?`<img loading="lazy" alt="" src="img/${esc(im)}.jpg">`:`<span class="ph">${esc(i.c)}</span>`}</div><div class="tx"><b>${esc(i.c)}</b><span>${esc(i.desc)}</span><i class="num">${i.p==null?'':money(i.p)}</i></div></button>`}).join('')||'<p class="empty">לא נמצאו מוצרים</p>';
+ $('pmore').hidden=res.length<=pLimit;
+}
+$('pq').addEventListener('input',()=>{pLimit=60;renderProducts()});
+$('ponly').addEventListener('change',()=>{pLimit=60;renderProducts()});
+$('pmore').addEventListener('click',()=>{pLimit+=60;renderProducts()});
+$('pseries').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pSeries=b.dataset.s;for(const x of $('pseries').children)x.setAttribute('aria-pressed',x===b);pLimit=60;renderProducts()});
+$('pgrid').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b)openProduct(b.dataset.c,b.dataset.s)});
+function openProduct(c,s){
+ const i=CAT.find(x=>x.c===c&&x.s===s);if(!i)return;const im=imgFor(i.c);
+ $('pbox').innerHTML=`<div class="big">${im?`<img alt="${esc(i.c)}" src="img/${esc(im)}.jpg">`:`<span class="ph" style="font-size:28px;color:#9aa6c4;font-weight:800">${esc(i.c)}</span>`}</div>
+ ${im?'<p class="note" style="margin:0">תמונה מתוך מחירון קשטן. לעיתים מוצגת תמונה של כל משפחת המוצרים.</p>':'<p class="note" style="margin:0">אין תמונה בקטלוגים. תמונות ומפרט מלא נמצאים באתר בטיצ׳ינו.</p>'}
+ <h2 class="num" style="margin:0;text-align:start">${esc(i.c)}</h2><div>${esc(i.desc)}</div>
+ <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="tag ${i.s.includes('חכם')?'s':''}" style="margin:0">${esc(i.s)}</span><b class="num" style="font-size:22px">${i.p==null?'אין מחיר':money(i.p)}</b></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="pri" id="padd">הוספה להצעה</button><a class="btn" href="${esc(btUrl(i.c))}" target="_blank" rel="noopener">לדף המוצר באתר בטיצ׳ינו</a><button id="pclose">סגירה</button></div>`;
+ $('pdlg').hidden=false;
+ $('pclose').onclick=()=>$('pdlg').hidden=true;
+ $('padd').onclick=()=>{const g=isItems()?Q.groups[0]:(Q.groups[Q.sel]||Q.groups[0]);const ex=g.items.find(x=>x.c===i.c&&x.price===i.p);if(ex)ex.qty=(+ex.qty||0)+1;else g.items.push({c:i.c,desc:i.desc,price:i.p??0,qty:1});render();$('padd').textContent='נוסף ✓';msg(i.c+' נוסף להצעה')};
+}
+$('pdlg').addEventListener('click',e=>{if(e.target.id==='pdlg')$('pdlg').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('pdlg').hidden=true});
 
 fillHead();render();
 }
