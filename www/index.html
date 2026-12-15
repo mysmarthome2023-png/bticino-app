@@ -94,8 +94,12 @@ h2{font-size:20px;margin:0 0 10px}
 </style>
 <div class="aiw"><section class="card" id="ai">
  <h2>בניית הצעה עם AI</h2>
- <p class="hint" style="margin-top:0">תאר מה הלקוח צריך, והסוכן יחפש במחירון ויבנה את ההצעה. למשל: "דירת 4 חדרים, ליווינג נאו חול, 5 תריסים חכמים, מפסק כפול חכם בכל חדר".</p>
+ <p class="hint" style="margin-top:0">תאר מה הלקוח צריך, והסוכן יחפש במחירון ויבנה את ההצעה. למשל: "דירת 4 חדרים, ליווינג נאו חול, 5 תריסים חכמים, מפסק כפול חכם בכל חדר". אפשר גם לצרף קובץ אקסל עם רשימה (מק"טים, תיאורים, כמויות או חדרים) ולכתוב בחופשיות מה לעשות איתו.</p>
  <div id="chat" aria-live="polite"></div>
+ <div id="ai-filebar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+  <label class="btn" style="cursor:pointer;color:var(--ink);font-size:15px">צירוף קובץ אקסל<input type="file" id="ai-file" accept=".xlsx,.xls,.csv" hidden></label>
+  <span id="ai-fileinfo" class="note"></span><button type="button" id="ai-fileclear" hidden style="min-height:36px;font-size:14px">הסרת הקובץ</button>
+ </div>
  <form id="ai-form">
   <textarea id="ai-in" placeholder="מה צריך בהצעה?"></textarea>
   <div style="display:grid;gap:6px"><button class="pri" id="ai-send" type="submit">שליחה</button><button type="button" id="ai-stop" hidden>עצירה</button></div>
@@ -384,6 +388,7 @@ How to build:
 Final message: ONLY one JSON object, no other text:
 {"reply":"short Hebrew summary of what you built and assumptions (2-4 sentences)","quote":{"mode":"groups"|"items","groups":[{"name":"...","qty":1,"items":[{"code":"K4003C","series":"Living Now חכם","qty":2}]}]}}
 In mode "items" use exactly one group whose qty is 1. Use "quote":null when you only ask a question.
+The user may attach a spreadsheet, given to you as CSV text after "קובץ מצורף". It can be a list of product codes with quantities, product descriptions, rooms/points, or a competitor's or another brand's bill of materials. Read the columns (מק"ט/code, תיאור/description, כמות/qty, חדר/room ...) and follow the user's free-text instructions about it (e.g. convert to Living Now sand, build per room, products only). Look up all codes in ONE get_items call, and search descriptions with search_catalog. Keep the quantities from the file. In "reply" list any rows you could not match or replaced, so the user can check them.
 If the user asks a technical question (installation, wiring, app pairing, faults) answer briefly in "reply" with quote null; if you are not sure of the answer, say so and refer them to Kashtan Group customer service, phone 08-9183500.`;
 const KASHTAN_TEL='08-9183500';
 const SUPPORT_RULES=`You are a technical support assistant for an Israeli electrician who installs BTicino products bought from Kashtan Group (the Israeli distributor). Answer in Hebrew, short and practical: steps, wiring notes, compatibility, pairing with the Home + Control / Netatmo app, troubleshooting. You may use the catalog tools to look up product codes. Safety first: remind to cut power before wiring. Only answer what you are confident about. If you are not sure, if it needs a site visit, a warranty/RMA, a defective product, pricing or stock, or the user is still stuck after your answer, say clearly that it is best to contact Kashtan Group customer service at ${KASHTAN_TEL} (fax 08-9183511, Oded 2, Be'er Ya'akov). Never invent specifications.`;
@@ -433,13 +438,34 @@ function applyQuote(q){
  if(!groups.length)return miss;
  Q.mode=q.mode==='items'?'items':'groups';Q.groups=Q.mode==='items'?[{...groups[0],name:'מוצרים',qty:1,items:groups.flatMap(g=>g.items.map(i=>({...i,qty:i.qty*g.qty})))}]:groups;Q.sel=0;render();return miss;
 }
+let aiFile=null;
+const XLSX_SRC=['xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
+function loadXLSX(i=0){if(window.XLSX)return Promise.resolve();if(i>=XLSX_SRC.length)return Promise.reject(new Error('load'));return new Promise((ok,no)=>{const s=document.createElement('script');s.src=XLSX_SRC[i];s.onload=ok;s.onerror=()=>{s.remove();loadXLSX(i+1).then(ok,no)};document.body.append(s)})}
+$('ai-file').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ $('ai-fileinfo').textContent='קורא את '+f.name+'…';
+ try{
+  await loadXLSX();
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  let txt='',rows=0;
+  for(const n of wb.SheetNames.slice(0,5)){const csv=XLSX.utils.sheet_to_csv(wb.Sheets[n],{blankrows:false}).split('\n').filter(l=>l.replace(/,/g,'').trim());if(!csv.length)continue;rows+=csv.length;txt+=(wb.SheetNames.length>1?'## גיליון: '+n+'\n':'')+csv.join('\n')+'\n'}
+  if(!rows)throw new Error('empty');
+  let cut=false;if(txt.length>60000){txt=txt.slice(0,60000);cut=true}
+  aiFile={name:f.name,text:txt,rows,cut};
+  $('ai-fileinfo').textContent='צורף: '+f.name+' · '+rows+' שורות'+(cut?' (נשלח רק החלק הראשון)':'');$('ai-fileclear').hidden=false;
+  if(!$('ai-in').value.trim())$('ai-in').placeholder='מה לעשות עם הרשימה? למשל: תבנה הצעה בליווינג נאו חול לפי חדרים';
+ }catch(err){aiFile=null;$('ai-fileinfo').textContent=err.message==='empty'?'הקובץ ריק':'לא הצלחתי לקרוא את הקובץ. נסה קובץ xlsx או csv.';$('ai-fileclear').hidden=true}
+});
+$('ai-fileclear').addEventListener('click',()=>{aiFile=null;$('ai-fileinfo').textContent='';$('ai-fileclear').hidden=true;$('ai-in').placeholder='מה צריך בהצעה?'});
 async function aiSend(text){
+ if(!text.trim()&&aiFile)text='בנה הצעת מחיר לפי הקובץ המצורף';
  if(aiBusy||!text.trim())return;
  if(!sampleFn&&!getKey()){$('ai-key').hidden=false;bubble('s','צריך להזין מפתח API כדי להשתמש בסוכן');return}
  if(!CAT.length){bubble('s','המחירון עוד נטען, נסה שוב בעוד רגע');return}
  aiBusy=true;$('ai-send').disabled=true;$('ai-stop').hidden=false;
- bubble('u',text);$('ai-in').value='';statusEl=null;aiStatus('חושב…');
- const userTurn={role:'user',content:'ההצעה הנוכחית (JSON): '+quoteSummary()+'\n\nבקשה: '+text};
+ const file=aiFile;
+ bubble('u',(file?'['+file.name+'] ':'')+text);$('ai-in').value='';statusEl=null;aiStatus(file?'קורא את הרשימה ומחפש במחירון…':'חושב…');
+ const userTurn={role:'user',content:'ההצעה הנוכחית (JSON): '+quoteSummary()+(file?'\n\nקובץ מצורף ('+file.name+', '+file.rows+' שורות'+(file.cut?', קוצץ':'')+'):\n'+file.text:'')+'\n\nבקשה: '+text};
  const turns=[...aiTurns.slice(-8),userTurn];aiCtl=new AbortController();
  try{
   let res;
@@ -449,7 +475,8 @@ async function aiSend(text){
   let reply=String(res?.reply||'');
   if(res?.quote){const miss=applyQuote(res.quote);if(miss.length)reply+='\nלא נמצאו במחירון: '+miss.join(', ');msg('ההצעה עודכנה')}
   bubble('a',reply||'בוצע');
-  aiTurns.push({role:'user',content:text},{role:'assistant',content:reply||'בוצע'});
+  aiTurns.push({role:'user',content:(file?'קובץ מצורף ('+file.name+'):\n'+file.text+'\n\n':'')+text},{role:'assistant',content:reply||'בוצע'});
+  if(file){aiFile=null;$('ai-fileinfo').textContent='';$('ai-fileclear').hidden=true;$('ai-in').placeholder='מה צריך בהצעה?'}
  }catch(e){
   statusEl?.remove();statusEl=null;const c=e?.code;
   if(c==='cancelled'||e?.name==='AbortError')bubble('s','נעצר');
