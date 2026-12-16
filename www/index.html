@@ -602,6 +602,40 @@ let IMG={},pSeries='הכל',pLimit=60;
 fetch('images.json').then(r=>r.json()).then(d=>{IMG=d;if(!document.querySelector('[data-tab=products]').hidden)renderProducts()}).catch(()=>{});
 const imgFor=c=>IMG[String(c).toUpperCase()]||null;
 const btUrl=c=>'https://www.bticino.com/products/bt-'+c.toLowerCase().replace(/[^a-z0-9-]/g,'');
+// product photos fetched from bticino.com by the phone app (native HTTP, APK only)
+const WEBIMG_KEY='bt-webimg';let WEBIMG={};try{WEBIMG=JSON.parse(localStorage.getItem(WEBIMG_KEY)||'{}')}catch(e){}
+const HTTP=()=>window.Capacitor?.Plugins?.CapacitorHttp;
+const canWeb=()=>!!(HTTP()&&window.Capacitor?.isNativePlatform?.());
+function saveWebImg(){try{localStorage.setItem(WEBIMG_KEY,JSON.stringify(WEBIMG))}catch(e){}}
+function pickImg(html,base,code){
+ const abs=u=>{try{return new URL(u.replace(/&amp;/g,'&'),base).href}catch(e){return null}};
+ const bad=u=>/logo|favicon|placeholder|default|sprite|icon|banner/i.test(u);
+ const m=html.match(/<meta[^>]+property=["']og:image["'][^>]*content=["']([^"']+)/i)||html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:image/i)||html.match(/<meta[^>]+name=["']twitter:image["'][^>]*content=["']([^"']+)/i);
+ if(m){const u=abs(m[1]);if(u&&/^https:/.test(u)&&!bad(u))return u}
+ const c=code.toLowerCase();
+ const imgs=[...html.matchAll(/(?:src|data-src|data-srcset|srcset)=["']([^"' ]+?\.(?:jpe?g|png|webp)(?:\?[^"' ]*)?)/gi)].map(x=>abs(x[1])).filter(u=>u&&/^https:/.test(u)&&!bad(u));
+ return imgs.find(u=>u.toLowerCase().includes(c))||imgs.find(u=>/assets\.legrand|dar\.bticino|\/pim\//i.test(u))||null;
+}
+const inflight={};
+function webImg(code){
+ const k=String(code).toUpperCase(),e=WEBIMG[k];
+ if(e&&(e.u||Date.now()-e.t<7*864e5))return Promise.resolve(e.u||null);
+ if(!canWeb())return Promise.resolve(null);
+ if(inflight[k])return inflight[k];
+ inflight[k]=(async()=>{
+  let u=null;
+  for(const url of [btUrl(k),'https://catalogue.bticino.com/BTI-'+k.replace(/[^A-Z0-9-]/g,'')+'-EN']){
+   try{const r=await HTTP().get({url,headers:{'User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36','Accept':'text/html'},responseType:'text',connectTimeout:8000,readTimeout:12000});
+    if(r&&r.status===200&&typeof r.data==='string'){u=pickImg(r.data,url,k);if(u)break}}catch(err){}
+  }
+  WEBIMG[k]={u,t:Date.now()};saveWebImg();delete inflight[k];return u;
+ })();
+ return inflight[k];
+}
+const imgQ=[];let imgRun=0;
+function queueImg(code,cb){imgQ.push([code,cb]);pumpImg()}
+function pumpImg(){while(imgRun<3&&imgQ.length){const[c,cb]=imgQ.shift();imgRun++;webImg(c).then(cb,()=>{}).finally(()=>{imgRun--;pumpImg()})}}
+function webImgEl(u,cls){const img=document.createElement('img');img.src=u;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.closest(cls)?.remove();return img}
 function renderProducts(){
  if(!CAT.length)return;
  if(!$('pseries').children.length){const ss=['הכל',...new Set(CAT.map(i=>i.s))];$('pseries').innerHTML=ss.map(s=>`<button type="button" aria-pressed="${s===pSeries}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}
@@ -610,6 +644,8 @@ function renderProducts(){
  $('pinfo').textContent=res.length.toLocaleString('en-US')+' מוצרים'+(res.length>pLimit?' · מוצגים '+pLimit:'');
  $('pgrid').innerHTML=res.slice(0,pLimit).map(i=>`<button type="button" class="pc" data-c="${esc(i.c)}" data-s="${esc(i.s)}">${imgFor(i.c)?`<div class="im"><img loading="lazy" alt="" src="img/${esc(imgFor(i.c))}.jpg"></div>`:''}<div class="tx"><b>${esc(i.c)}</b><span>${esc(i.desc)}</span><small class="tag ${i.s.includes('חכם')?'s':''}" style="margin:0;justify-self:start">${esc(i.s)}</small><i class="num">${i.p==null?'':money(i.p)}</i></div></button>`).join('')||'<p class="empty">לא נמצאו מוצרים</p>';
  $('pmore').hidden=res.length<=pLimit;
+ imgQ.length=0;
+ if(canWeb())for(const card of $('pgrid').querySelectorAll('.pc')){if(card.querySelector('.im'))continue;const code=card.dataset.c;queueImg(code,u=>{if(!u||!card.isConnected||card.querySelector('.im'))return;const d=document.createElement('div');d.className='im';d.append(webImgEl(u,'.im'));card.prepend(d)})}
 }
 $('pq').addEventListener('input',()=>{pLimit=60;renderProducts()});
 $('ponly').addEventListener('change',()=>{pLimit=60;renderProducts()});
@@ -623,6 +659,8 @@ function openProduct(c,s){
  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="tag ${i.s.includes('חכם')?'s':''}" style="margin:0">${esc(i.s)}</span><b class="num" style="font-size:22px">${i.p==null?'אין מחיר':money(i.p)}</b></div>
  <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="pri" id="padd">הוספה להצעה</button><button id="pclose">סגירה</button></div>`;
  $('pdlg').hidden=false;
+ if(!im&&canWeb()){const ph=document.createElement('div');ph.className='big';ph.innerHTML='<span class="note">טוען תמונה מאתר בטיצ׳ינו…</span>';$('pbox').prepend(ph);
+  webImg(i.c).then(u=>{if(!ph.isConnected)return;if(!u){ph.remove();return}ph.innerHTML='';ph.append(webImgEl(u,'.big'));const n=document.createElement('p');n.className='note';n.style.margin='0';n.textContent='תמונה מ־bticino.com';ph.after(n)})}
  $('pclose').onclick=()=>$('pdlg').hidden=true;
  $('padd').onclick=()=>{const g=isItems()?Q.groups[0]:(Q.groups[Q.sel]||Q.groups[0]);const ex=g.items.find(x=>x.c===i.c&&x.price===i.p);if(ex)ex.qty=(+ex.qty||0)+1;else g.items.push({c:i.c,desc:i.desc,price:i.p??0,qty:1});render();$('padd').textContent='נוסף ✓';msg(i.c+' נוסף להצעה')};
 }
