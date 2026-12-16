@@ -367,7 +367,7 @@ const AI_MODEL='claude-sonnet-5-5',AI_KEY='bt-ai-key';
 const AI_RULES=`You are a quoting assistant for an Israeli electrician who sells BTicino wiring devices (distributor: Kashtan, gross prices in ILS, price list 10.06.2026). The user writes in Hebrew. You build a price quote by searching the catalog with the tools, then returning the quote as JSON.
 
 Tools:
-- search_catalog({queries:[...], series?}): searches the catalog (code or Hebrew description words; all words must match, else best partial matches). Send several queries in ONE call to save rounds. Series names: "Living Now", "Living Now חכם" (smart, with Netatmo), "Living Light", "Light Now", "Axolute", "Classia", "Luna", "Matix", "Idrobox".
+- search_catalog({queries:[...], series?}): searches the catalog (code or Hebrew description words; all words must match, else best partial matches). Send several queries in ONE call to save rounds. Series names: "Living Now", "Living Now חכם", "Light Now", "Light Now חכם", "Living Light", "Living Light חכם", "Classia", "Classia חכם", "Axolute", "Luna", "Matix", "Idrobox" (the "חכם" series are the smart products with Netatmo).
 - get_items({codes:[...]}): exact lookup by code.
 Never invent a code or a price: use only codes the tools returned.
 
@@ -377,7 +377,8 @@ Product knowledge (Living Now):
 - A 2-module frame on a round 55 box needs the adapter K4702 (1 per frame). Rectangular frames use K4703/K4704/K4706 adapters.
 - A 1-module device in a 2-module frame leaves an empty slot: add dummy K4950 + its cover KW00/KM00/KG00.
 - Smart (series "Living Now חכם", with Netatmo): switch K4003C (+ rocker K?01 from the smart series), shutter K4027C (+ cover K?05), dimmer K4411C (+ cover K?05), battery/wireless switches K4003CWI, K4027CWI etc. Every smart home needs ONE gateway K4500C (+ cover K?30M2 in the color, adapter K4702, 2-module frame) unless the user says one exists.
-- For other series (Living Light: L=black, N=white, NT=tech prefixes; Light Now; Axolute; Classia; Matix) search the catalog to learn the codes.
+- Smart in other series (color is in the code, each color has its own code): Light Now חכם YW=white, YD=black, YG=stone (אבן), e.g. YW4003C switch, YW4027C shutter, YW4411C dimmer, gateway YW4500C. Living Light חכם N=white, L=black, NT=silver (כסוף), e.g. N4003C, N4027C, N4411C, gateway N4500C. Classia חכם RW=white, RG=black, e.g. RW4003C, RW4027C, RW4411C, gateway RW4500C.
+- For other series (Living Light: L=black, N=white, NT=tech prefixes; Light Now: YW/YD/YG; Classia: RW/RG; Axolute; Matix) search the catalog to learn the codes, frames and adapters.
 
 How to build:
 - Mode "groups" (assemblies/מכלולים) when the request describes points that repeat (e.g. "5 points of 2 smart switches"): each group = one wall point with all its parts, qty = how many such points. Mode "items" when the user lists loose products or asks for products only. Follow the user if they say which.

@@ -41,6 +41,10 @@ S=[
 smart=[[c,d,p,'Living Now חכם'] for c,d,p in S]
 for base,desc,p in [('30M2','כיסוי למתאם רשת Netatmo 2 מודול',52.7),('40M2','מנענע 2 מודול תרחיש כניסה/יציאה',52.7),('40','מנענע 1 מודול תרחיש כניסה/יציאה',61.5),('31','כיסוי ליחידת מיתוג 16A',39.5),('39','מנענע למפסק RGB 1 מודול',46.1),('41','מנענע 1 מודול תרחיש בוקר/לילה טוב',105.3),('05','כיסוי למפסק תריס/דימר Netatmo 1 מודול',37.4),('01','מנענע למפסק חכם 1 מודול',59.9),('36M2','מנענע ללוח אלחוטי 2 הדלקות',105.5),('01M2','מנענע רחב 2 מודול ללוח אלחוטי',57.0),('43M2','מנענע ללוח אלחוטי עלה/ירד',52.7),('37M2','מנענע ללוח אלחוטי 4 תרחישים',105.3),('41M2','מנענע ללוח אלחוטי בוקר/לילה טוב',65.8)]:
   smart+=tri(base,desc,p)
-allc=smart+out
+import os
+ex=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'extras.json'))) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),'extras.json')) else []
+have={x[0].upper() for x in smart+out}
+ex=[x for x in ex if x[0].upper() not in have]
+allc=smart+out+ex
 json.dump({'date':'10.06.2026','items':allc},open(sys.argv[2],'w'),ensure_ascii=False,separators=(',',':'))
-print(len(out),len(smart),bad)
+print(len(out),len(smart),len(ex),bad)
