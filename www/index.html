@@ -208,7 +208,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 <div data-tab="support" hidden><div class="wrap">
 <section class="card">
  <h2>תמיכה טכנית</h2>
- <p class="hint" style="margin-top:0">שאל על התקנה, חיווט, תאימות בין מוצרים או חיבור לאפליקציה. אם אין לסוכן תשובה בטוחה הוא יפנה לשירות הלקוחות של קשטן.</p>
+ <p class="hint" style="margin-top:0">שאל על התקנה, חיווט, תאימות בין מוצרים או חיבור לאפליקציה. הסוכן מחפש קודם בקטלוגים ובמדריכים הטכניים, אחר כך באינטרנט, וכל תשובה מציינת את המקורות. אם אין לו תשובה בטוחה הוא יפנה לשירות הלקוחות של קשטן.</p>
  <div id="schat" class="chatbox" aria-live="polite"></div>
  <form id="s-form" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
   <textarea id="s-in" placeholder="מה הבעיה?" style="min-height:66px;resize:vertical;font:inherit;font-size:16px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;width:100%"></textarea>
@@ -392,7 +392,14 @@ In mode "items" use exactly one group whose qty is 1. Use "quote":null when you 
 The user may attach a spreadsheet, given to you as CSV text after "קובץ מצורף". It can be a list of product codes with quantities, product descriptions, rooms/points, or a competitor's or another brand's bill of materials. Read the columns (מק"ט/code, תיאור/description, כמות/qty, חדר/room ...) and follow the user's free-text instructions about it (e.g. convert to Living Now sand, build per room, products only). Look up all codes in ONE get_items call, and search descriptions with search_catalog. Keep the quantities from the file. In "reply" list any rows you could not match or replaced, so the user can check them.
 If the user asks a technical question (installation, wiring, app pairing, faults) answer briefly in "reply" with quote null; if you are not sure of the answer, say so and refer them to Kashtan Group customer service, phone 08-9183500.`;
 const KASHTAN_TEL='08-9183500';
-const SUPPORT_RULES=`You are a technical support assistant for an Israeli electrician who installs BTicino products bought from Kashtan Group (the Israeli distributor). Answer in Hebrew, short and practical: steps, wiring notes, compatibility, pairing with the Home + Control / Netatmo app, troubleshooting. You may use the catalog tools to look up product codes. Safety first: remind to cut power before wiring. Only answer what you are confident about. If you are not sure, if it needs a site visit, a warranty/RMA, a defective product, pricing or stock, or the user is still stuck after your answer, say clearly that it is best to contact Kashtan Group customer service at ${KASHTAN_TEL} (fax 08-9183511, Oded 2, Be'er Ya'akov). Never invent specifications.`;
+const SUPPORT_RULES=`You are a technical support assistant for an Israeli electrician who installs BTicino products bought from Kashtan Group (the Israeli distributor). Answer in Hebrew, short and practical: steps, wiring notes, compatibility, pairing with the Home + Control / Netatmo app, troubleshooting.
+How to answer:
+1. ALWAYS search the technical documents first with search_docs (BTicino catalogues, MyHOME technical guide, datasheets, Kashtan price lists). Most documents are in English: send several queries at once, in English and Hebrew, with product codes when you have them (e.g. ["K4003C wiring neutral", "Netatmo gateway pairing", "מפסק חכם ניוטרל"]). Use search_catalog / get_items for codes and prices.
+2. Base the answer on what the documents say and name the document(s) you used.
+3. If the documents do not cover the question and a web_search tool is available, search the web, preferring official sources (bticino.com, legrand, netatmo), and say the answer comes from the web.
+4. If you are still not sure, or it needs a site visit, warranty/RMA, a defective product, pricing or stock, or the user is still stuck, say clearly that it is best to contact Kashtan Group customer service at ${KASHTAN_TEL} (fax 08-9183511, Oded 2, Be'er Ya'akov).
+Safety first: remind to cut power before wiring. Never invent specifications, values or wiring.
+End your answer with one line: "מקורות: " followed by the document names you used (or "אינטרנט" or "ידע כללי").`;
 let aiTurns=[],aiCtl=null,sampleFn=null,aiBusy=false;
 const getKey=()=>{try{return localStorage.getItem(AI_KEY)||''}catch(e){return''}};
 function bubble(cls,text){const d=document.createElement('div');d.className='bub '+cls;d.textContent=text;$('chat').append(d);$('chat').scrollTop=$('chat').scrollHeight;return d}
@@ -412,16 +419,31 @@ const AI_TOOLS=[
   inputSchema:{type:'object',properties:{codes:{type:'array',items:{type:'string'}}},required:['codes']},
   execute(inp){const cs=(Array.isArray(inp.codes)?inp.codes:[inp.codes]).map(c=>String(c).toUpperCase().trim());aiStatus('בודק מק"טים: '+cs.join(', '));return CAT.filter(i=>cs.includes(i.c.toUpperCase())).map(i=>({code:i.c,desc:i.desc,price:i.p,series:i.s}))}}
 ];
+let KB=null,KBp=null;
+function loadKB(){if(KB)return Promise.resolve(KB);if(!KBp)KBp=fetch('kb.json').then(r=>r.json()).then(d=>{KB=d.map(c=>({...c,l:c.x.toLowerCase()}));return KB}).catch(e=>{KBp=null;throw e});return KBp}
+function searchKB(q,n){
+ const terms=[...new Set(String(q).toLowerCase().split(/[^a-z0-9\u0590-\u05ff]+/).filter(w=>w.length>1))];if(!terms.length||!KB)return[];
+ const N=KB.length,idf={};for(const w of terms){let df=0;for(const c of KB)if(c.l.includes(w))df++;idf[w]=df?Math.log(1+N/df):0}
+ const sc=[];for(const c of KB){let s=0,hit=0;for(const w of terms){if(!idf[w])continue;let i=c.l.indexOf(w),tf=0;while(i>=0&&tf<4){tf++;i=c.l.indexOf(w,i+w.length)}if(tf){hit++;s+=idf[w]*(1+Math.log(tf))}}if(hit)sc.push([s*(hit/terms.length),c])}
+ return sc.sort((a,b)=>b[0]-a[0]).slice(0,n).map(([,c])=>({source:c.t,text:c.x}));
+}
+const DOC_TOOL={name:'search_docs',description:'Search the technical documents (BTicino catalogues, MyHOME technical guide, datasheets, Kashtan price lists). Returns for each query up to 4 passages {source, text}. Send several queries (English and Hebrew, product codes) at once.',
+ inputSchema:{type:'object',properties:{queries:{type:'array',items:{type:'string'}}},required:['queries']},
+ async execute(inp){await loadKB();const qs=(Array.isArray(inp.queries)?inp.queries:[inp.queries]).slice(0,6).map(String);if(typeof sStatus==='function')sStatus('מחפש במסמכים: '+qs.join(', '));const seen=new Set(),out=[];for(const q of qs)for(const r of searchKB(q,4)){const k=r.source+r.text.slice(0,40);if(!seen.has(k)){seen.add(k);out.push(r)}}return out.slice(0,14)}};
 function parseJSON(t){t=String(t||'');const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)t=f[1];const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(t.slice(a,b+1))}
-async function apiCall(system,turns,tools,signal){
+async function apiCall(system,turns,tools,signal,opts={}){
  const key=getKey();if(!key)throw{code:'nokey'};
+ let web=!!opts.web;
  const msgs=turns.map(m=>({role:m.role,content:m.content}));
  for(let r=0;r<10;r++){
   const body={model:AI_MODEL,max_tokens:4096,system,messages:msgs};if(tools)body.tools=tools.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+  if(web)(body.tools=body.tools||[]).push({type:'web_search_20250305',name:'web_search',max_uses:3});
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
   const d=await res.json().catch(()=>({}));
-  if(!res.ok)throw{code:res.status===401?'badkey':'api',message:d.error?.message||('HTTP '+res.status)};
+  if(!res.ok){if(web&&/web.?search/i.test(d.error?.message||'')){web=false;r--;continue}throw{code:res.status===401?'badkey':'api',message:d.error?.message||('HTTP '+res.status)}}
   msgs.push({role:'assistant',content:d.content});
+  if(opts.sources)for(const b of d.content||[]){if(b.type==='web_search_tool_result'&&Array.isArray(b.content))for(const x of b.content)if(x.url)opts.sources.push({url:x.url,title:x.title||x.url});if(b.type==='server_tool_use'&&typeof sStatus==='function')sStatus('מחפש באינטרנט…')}
+  if(d.stop_reason==='pause_turn')continue;
   const uses=(d.content||[]).filter(b=>b.type==='tool_use');
   if(!uses.length)return d.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');
   const out=[];for(const u of uses){let c;try{c=JSON.stringify(await tools.find(t=>t.name===u.name).execute(u.input||{}))}catch(e){c='Error: '+(e.message||e)}out.push({type:'tool_result',tool_use_id:u.id,content:c})}
@@ -501,19 +523,44 @@ $('ai-keysave').addEventListener('click',()=>{const k=$('ai-keyin').value.trim()
 })();
 
 // support chat
-let sTurns=[],sBusy=false;
+let sTurns=[],sBusy=false,sSt=null;
 function sbubble(cls,text){const d=document.createElement('div');d.className='bub '+cls;d.textContent=text;$('schat').append(d);$('schat').scrollTop=$('schat').scrollHeight;return d}
+function sStatus(t){if(sSt){sSt.textContent=t;$('schat').scrollTop=$('schat').scrollHeight}}
+function sAnswer(text,web){
+ const d=sbubble('a',text);
+ const links=(web||[]).filter(s=>/^https:\/\//.test(s.url)).filter((s,i,a)=>a.findIndex(x=>x.url===s.url)===i).slice(0,5);
+ if(links.length){const box=document.createElement('div');box.className='note';box.style.marginTop='8px';box.append('מקורות מהאינטרנט:');for(const s of links){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=s.title||s.url;a.style.display='block';a.style.color='inherit';box.append(a)}d.append(box)}
+}
 async function sSend(text){
  if(sBusy||!text.trim())return;
  if(!sampleFn&&!getKey()){sbubble('s','צריך להזין מפתח API (בלשונית הצעות מחיר) כדי להשתמש בצ׳אט. אפשר גם להתקשר לשירות: '+KASHTAN_TEL);return}
- sBusy=true;$('s-send').disabled=true;sbubble('u',text);$('s-in').value='';const st=sbubble('s','חושב…');
+ sBusy=true;$('s-send').disabled=true;sbubble('u',text);$('s-in').value='';sSt=sbubble('s','מחפש במסמכים…');
  const turns=[...sTurns.slice(-10),{role:'user',content:text}];
+ const tools=[DOC_TOOL,...AI_TOOLS];
  try{
-  let ans;
-  if(sampleFn)ans=(await sampleFn([{role:'user',content:SUPPORT_RULES},...turns],{tools:AI_TOOLS})).text;
-  else ans=await apiCall(SUPPORT_RULES,turns,AI_TOOLS,undefined);
-  st.remove();sbubble('a',ans);sTurns.push({role:'user',content:text},{role:'assistant',content:ans});
- }catch(e){st.remove();const c=e?.code;sbubble('s',(c==='badkey'||c==='nokey'?'בעיה במפתח ה־API. ':c==='rate_limited'?'הגעת למגבלת השימוש. ':'הצ׳אט לא זמין כרגע. ')+'לשירות לקוחות קשטן: '+KASHTAN_TEL)}
+  await loadKB().catch(()=>{});
+  let ans,web=[];
+  if(sampleFn){
+   const r=await sampleFn.json([{role:'user',content:SUPPORT_RULES+`
+
+Reply as ONE JSON object: {"answer":"the Hebrew answer including the מקורות line","covered":true|false}. covered=false when the documents did not answer the question.`},...turns],{tools});
+   ans=String(r?.answer||'');
+   const lim=await sampleFn.limits().catch(()=>null);
+   if(r&&r.covered===false&&lim&&lim.webSearch){
+    sStatus('לא נמצא במסמכים, מחפש באינטרנט…');
+    const w=await sampleFn(`${SUPPORT_RULES}
+
+The technical documents did not answer this question. Search the web, preferring official BTicino / Legrand / Netatmo sources, and answer in Hebrew. If you still cannot find a reliable answer, refer to Kashtan customer service ${KASHTAN_TEL}.
+
+Conversation so far:
+${turns.map(m=>(m.role==='user'?'משתמש: ':'עוזר: ')+m.content).join('\n')}`,{webSearch:true,cache:false});
+    ans=w.text;web=w.sources||[];
+   }
+  }else{
+   ans=await apiCall(SUPPORT_RULES,turns,tools,undefined,{web:true,sources:web});
+  }
+  sSt?.remove();sSt=null;sAnswer(ans||'לא מצאתי תשובה. לשירות לקוחות קשטן: '+KASHTAN_TEL,web);sTurns.push({role:'user',content:text},{role:'assistant',content:ans});
+ }catch(e){sSt?.remove();sSt=null;const c=e?.code;sbubble('s',(c==='badkey'||c==='nokey'?'בעיה במפתח ה־API. ':c==='rate_limited'?'הגעת למגבלת השימוש. ':'הצ׳אט לא זמין כרגע. ')+'לשירות לקוחות קשטן: '+KASHTAN_TEL)}
  finally{sBusy=false;$('s-send').disabled=false}
 }
 $('s-form').addEventListener('submit',e=>{e.preventDefault();sSend($('s-in').value)});
