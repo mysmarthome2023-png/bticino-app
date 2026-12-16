@@ -215,6 +215,11 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
   <button class="pri" id="s-send" type="submit">שליחה</button>
  </form>
 </section>
+<section class="card">
+ <h2>מדריכי אפליקציה</h2>
+ <p class="hint" style="margin-top:0">מדריכים עם צילומי מסך ל־Home + Control ול־Home + Project. הצ'אט מציג צילום מסך רלוונטי כשהוא עונה על שאלה.</p>
+ <div id="glist" style="display:grid;gap:8px">טוען…</div>
+</section>
 <div class="call"><div><div>שירות לקוחות קשטן גרופ</div><b>08-9183500</b><div class="note" style="color:#c3cbe4">רח' עודד 2, באר יעקב · פקס 08-9183511</div></div><a class="btn" href="tel:089183500">חיוג לשירות</a></div>
 </div></div>
 
@@ -398,6 +403,7 @@ How to answer:
 2. Base the answer on what the documents say and name the document(s) you used.
 3. If the documents do not cover the question and a web_search tool is available, search the web, preferring official sources (bticino.com, legrand, netatmo), and say the answer comes from the web.
 4. If you are still not sure, or it needs a site visit, warranty/RMA, a defective product, pricing or stock, or the user is still stuck, say clearly that it is best to contact Kashtan Group customer service at ${KASHTAN_TEL} (fax 08-9183511, Oded 2, Be'er Ya'akov).
+Some passages come from the app guides and carry "images": screenshots with an id and a caption. When a screenshot shows the step you describe, put the marker [[img:ID]] on its own line right after that step (at most 4 images, only ones whose caption matches the step). The app shows the picture there.
 Safety first: remind to cut power before wiring. Never invent specifications, values or wiring.
 End your answer with one line: "מקורות: " followed by the document names you used (or "אינטרנט" or "ידע כללי").`;
 let aiTurns=[],aiCtl=null,sampleFn=null,aiBusy=false;
@@ -420,12 +426,14 @@ const AI_TOOLS=[
   execute(inp){const cs=(Array.isArray(inp.codes)?inp.codes:[inp.codes]).map(c=>String(c).toUpperCase().trim());aiStatus('בודק מק"טים: '+cs.join(', '));return CAT.filter(i=>cs.includes(i.c.toUpperCase())).map(i=>({code:i.c,desc:i.desc,price:i.p,series:i.s}))}}
 ];
 let KB=null,KBp=null;
-function loadKB(){if(KB)return Promise.resolve(KB);if(!KBp)KBp=fetch('kb.json').then(r=>r.json()).then(d=>{KB=d.map(c=>({...c,l:c.x.toLowerCase()}));return KB}).catch(e=>{KBp=null;throw e});return KBp}
+let GUIDES={guides:[],images:{}},GUIDESp=null;
+function loadGuides(){if(!GUIDESp)GUIDESp=fetch('guides.json').then(r=>r.json()).then(d=>{GUIDES=d;return d}).catch(e=>{GUIDESp=null;return GUIDES});return GUIDESp}
+function loadKB(){if(KB)return Promise.resolve(KB);if(!KBp)KBp=Promise.all([fetch('kb.json').then(r=>r.json()),loadGuides()]).then(([d])=>{KB=d.map(c=>({...c,l:c.x.toLowerCase()}));return KB}).catch(e=>{KBp=null;throw e});return KBp}
 function searchKB(q,n){
  const terms=[...new Set(String(q).toLowerCase().split(/[^a-z0-9\u0590-\u05ff]+/).filter(w=>w.length>1))];if(!terms.length||!KB)return[];
  const N=KB.length,idf={};for(const w of terms){let df=0;for(const c of KB)if(c.l.includes(w))df++;idf[w]=df?Math.log(1+N/df):0}
  const sc=[];for(const c of KB){let s=0,hit=0;for(const w of terms){if(!idf[w])continue;let i=c.l.indexOf(w),tf=0;while(i>=0&&tf<4){tf++;i=c.l.indexOf(w,i+w.length)}if(tf){hit++;s+=idf[w]*(1+Math.log(tf))}}if(hit)sc.push([s*(hit/terms.length),c])}
- return sc.sort((a,b)=>b[0]-a[0]).slice(0,n).map(([,c])=>({source:c.t,text:c.x}));
+ return sc.sort((a,b)=>b[0]-a[0]).slice(0,n).map(([,c])=>{const o={source:c.t,text:c.x};if(c.im&&c.im.length)o.images=c.im.map(id=>({id,caption:GUIDES.images[id]?.cap||''}));return o});
 }
 const DOC_TOOL={name:'search_docs',description:'Search the technical documents (BTicino catalogues, MyHOME technical guide, datasheets, Kashtan price lists). Returns for each query up to 4 passages {source, text}. Send several queries (English and Hebrew, product codes) at once.',
  inputSchema:{type:'object',properties:{queries:{type:'array',items:{type:'string'}}},required:['queries']},
@@ -527,7 +535,16 @@ let sTurns=[],sBusy=false,sSt=null;
 function sbubble(cls,text){const d=document.createElement('div');d.className='bub '+cls;d.textContent=text;$('schat').append(d);$('schat').scrollTop=$('schat').scrollHeight;return d}
 function sStatus(t){if(sSt){sSt.textContent=t;$('schat').scrollTop=$('schat').scrollHeight}}
 function sAnswer(text,web){
- const d=sbubble('a',text);
+ const d=sbubble('a','');
+ const parts=String(text).split(/\[\[img:([a-z0-9]+)\]\]/);
+ parts.forEach((s,i)=>{
+  if(i%2===0){if(s.trim())d.append(s.replace(/^\n+|\n+$/g,''));return}
+  const im=GUIDES.images[s];if(!im)return;
+  const f=document.createElement('figure');f.style.cssText='margin:8px 0;display:grid;gap:4px;justify-items:start';
+  const img=document.createElement('img');img.src=im.src;img.alt=im.cap;img.loading='lazy';img.style.cssText='max-width:100%;max-height:340px;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#fff';
+  img.addEventListener('click',()=>openImage(im.src,im.cap));
+  const c=document.createElement('figcaption');c.className='note';c.textContent=im.cap;f.append(img,c);d.append(f);
+ });
  const links=(web||[]).filter(s=>/^https:\/\//.test(s.url)).filter((s,i,a)=>a.findIndex(x=>x.url===s.url)===i).slice(0,5);
  if(links.length){const box=document.createElement('div');box.className='note';box.style.marginTop='8px';box.append('מקורות מהאינטרנט:');for(const s of links){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=s.title||s.url;a.style.display='block';a.style.color='inherit';box.append(a)}d.append(box)}
 }
@@ -565,6 +582,16 @@ ${turns.map(m=>(m.role==='user'?'משתמש: ':'עוזר: ')+m.content).join('\n
 }
 $('s-form').addEventListener('submit',e=>{e.preventDefault();sSend($('s-in').value)});
 sbubble('a','שלום! במה אפשר לעזור? אם לא אדע לענות בוודאות, אפנה אותך לשירות הלקוחות של קשטן בטלפון '+KASHTAN_TEL+'.');
+
+// guides viewer
+function openImage(src,cap){$('pbox').innerHTML='';const img=document.createElement('img');img.src=src;img.alt=cap||'';img.style.cssText='max-width:100%;border-radius:10px;background:#fff';const c=document.createElement('p');c.className='note';c.textContent=cap||'';const b=document.createElement('button');b.textContent='סגירה';b.onclick=()=>$('pdlg').hidden=true;$('pbox').append(img,c,b);$('pdlg').hidden=false}
+function openGuide(g){
+ $('pbox').innerHTML='';const h=document.createElement('h2');h.style.margin='0';h.textContent=g.title;const b=document.createElement('button');b.textContent='סגירה';b.onclick=()=>$('pdlg').hidden=true;
+ const top=document.createElement('div');top.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-16px;background:var(--panel);padding:8px 0;z-index:1';top.append(h,b);$('pbox').append(top);
+ g.pages.forEach((src,i)=>{const img=document.createElement('img');img.src=src;img.loading='lazy';img.alt='עמוד '+(i+1);img.style.cssText='width:100%;border-radius:8px;border:1px solid var(--line);background:#fff';$('pbox').append(img)});
+ $('pdlg').hidden=false;$('pbox').scrollTop=0;
+}
+loadGuides().then(d=>{const box=$('glist');if(!box)return;box.innerHTML='';for(const g of d.guides){const b=document.createElement('button');b.type='button';b.textContent=g.title+' · '+g.pages.length+' עמודים';b.style.cssText='text-align:start;justify-content:flex-start';b.onclick=()=>openGuide(g);box.append(b)}if(!d.guides.length)box.textContent='אין מדריכים';});
 
 // tabs
 function showTab(n){for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===n);for(const s of document.querySelectorAll('[data-tab]'))s.hidden=s.dataset.tab!==n;if(n==='products')renderProducts();scrollTo({top:0})}
