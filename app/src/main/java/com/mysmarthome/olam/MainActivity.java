@@ -20,6 +20,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.widget.TextView;
+import android.widget.PopupMenu;
+import android.view.Gravity;
+import android.view.Menu;
+import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
 
 public class MainActivity extends Activity {
     static final String HOME = "https://kids.hidabroot.org/";
@@ -30,6 +36,9 @@ public class MainActivity extends Activity {
     View fullView;
     WebChromeClient.CustomViewCallback fullCb;
     ValueCallback<Uri[]> fileCb;
+    TextView fab;
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -41,6 +50,23 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+
+        fab = new TextView(this);
+        fab.setText("\u2630");
+        fab.setTextSize(22);
+        fab.setTextColor(Color.WHITE);
+        fab.setGravity(Gravity.CENTER);
+        fab.setContentDescription("תפריט");
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(Color.parseColor("#D92B6CFF"));
+        bg.setStroke(dp(2), Color.WHITE);
+        fab.setBackground(bg);
+        fab.setElevation(dp(6));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.BOTTOM | Gravity.START);
+        lp.setMargins(dp(14), dp(14), dp(14), dp(90));
+        root.addView(fab, lp);
+        fab.setOnClickListener(v -> showMenu());
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -91,6 +117,7 @@ public class MainActivity extends Activity {
                 fullCb = cb;
                 root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 web.setVisibility(View.GONE);
+                fab.setVisibility(View.GONE);
                 setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 immersive(true);
             }
@@ -122,6 +149,46 @@ public class MainActivity extends Activity {
         }
     }
 
+    void showMenu() {
+        PopupMenu pm = new PopupMenu(this, fab);
+        Menu m = pm.getMenu();
+        m.add(0, 1, 0, "שידור המסך לטלוויזיה");
+        m.add(0, 2, 1, "שיתוף הדף");
+        m.add(0, 3, 2, "רענון");
+        m.add(0, 4, 3, "דף הבית");
+        pm.setOnMenuItemClickListener(it -> {
+            switch (it.getItemId()) {
+                case 1: cast(); break;
+                case 2: share(); break;
+                case 3: web.reload(); break;
+                case 4: web.loadUrl(HOME); break;
+            }
+            return true;
+        });
+        pm.show();
+    }
+
+    void cast() {
+        try {
+            startActivity(new Intent("android.settings.CAST_SETTINGS"));
+            return;
+        } catch (Exception ignored) { }
+        Intent sv = getPackageManager().getLaunchIntentForPackage("com.samsung.android.smartmirroring");
+        if (sv != null) {
+            try { startActivity(sv); return; } catch (Exception ignored) { }
+        }
+        Toast.makeText(this, "משכו את הסרגל העליון של המסך ובחרו ״Smart View״ או ״שידור מסך״ (Cast), ואז את הטלוויזיה.", Toast.LENGTH_LONG).show();
+    }
+
+    void share() {
+        String url = web.getUrl();
+        if (url == null || !url.startsWith("http")) url = HOME;
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, url);
+        startActivity(Intent.createChooser(i, "שיתוף הדף"));
+    }
+
     void openOutside(String url, boolean isIntent) {
         try {
             Intent i = isIntent ? Intent.parseUri(url, Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, Uri.parse(url));
@@ -143,6 +210,7 @@ public class MainActivity extends Activity {
         if (fullCb != null) fullCb.onCustomViewHidden();
         fullCb = null;
         web.setVisibility(View.VISIBLE);
+        fab.setVisibility(View.VISIBLE);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         immersive(false);
     }
